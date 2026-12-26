@@ -40,4 +40,8 @@ Needs Windows and an installed copy of Sea Power with BepInEx. It uses the C# co
 
 The result is `bin\WiModManager.dll`.
 
+## Made with AI
+
+This mod was made with Claude, an AI assistant by Anthropic, which wrote the code. WiTuLow came up with the mod, decides how it works and tests it in the game.
+
 This is a fan project and is not affiliated with Triassic Games or MicroProse.

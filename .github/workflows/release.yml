@@ -1,0 +1,20 @@
+# Publishes a release when a version tag such as v0.2.0 is pushed.
+# The zip and its notes must already be in releases/ under the same version.
+name: Release
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          gh release create "$TAG" "releases/WiModManager-$version.zip" --verify-tag --title "WiMod Manager $version" --notes-file "releases/$version.md"
