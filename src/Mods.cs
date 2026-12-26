@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Text.RegularExpressions;
 using System.Threading;
 using HarmonyLib;
 using SeaPower;
@@ -120,18 +119,12 @@ namespace WiModManager
             return !string.IsNullOrEmpty(low) ? low + " or later" : "Up to " + high;
         }
 
-        static readonly Regex AircraftName = new Regex(@"\b[A-Z]{1,3}-\d{1,3}[A-Z]?\b|aviation|air force|aircraft|helicopter|\blynx\b|fighter|bomber", RegexOptions.IgnoreCase);
-        static readonly Regex NavyName = new Regex(@"navy|naval|submarine|frigate|destroyer|cruiser|carrier|marine", RegexOptions.IgnoreCase);
-        internal static readonly string[] Groups = { "Tools and code mods", "Euromod", "Navies", "Aircraft", "Everything else" };
+        /// <summary>Only what the files show. Mod names say too little to sort by subject.</summary>
+        internal static readonly string[] Groups = { "Runs code", "Content only" };
 
         internal static string GroupOf(SearchDirectory d)
         {
-            string n = NameOf(d);
-            if (n.IndexOf("euromod", StringComparison.OrdinalIgnoreCase) >= 0) return Groups[1];
-            if (AircraftName.IsMatch(n)) return Groups[3];
-            if (Self.Is(d) || FactsOf(d).RunsCode) return Groups[0];
-            if (NavyName.IsMatch(n)) return Groups[2];
-            return Groups[4];
+            return Self.Is(d) || FactsOf(d).RunsCode ? Groups[0] : Groups[1];
         }
 
         internal static string SizeText(ulong bytes)
