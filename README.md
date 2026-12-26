@@ -10,11 +10,12 @@ A replacement for the Mod Manager menu in [Sea Power](https://store.steampowered
 
 ## Install
 
-WiMod Manager needs BepInEx 5. [Keel](https://steamcommunity.com/sharedfiles/filedetails/?id=3835527459) can set it up for you.
+1. Subscribe to [Keel](https://steamcommunity.com/sharedfiles/filedetails/?id=3835527459) on the Steam Workshop. Its setup installs BepInEx, which Sea Power needs to load code mods.
+2. Close Sea Power and run `KeelSetup.exe` once. It is in your Steam library, in `steamapps\workshop\content\1286220\3835527459`.
+3. Download the latest zip from [Releases](https://github.com/WiTuLow/WiMod-Manager/releases) and put `WiModManager.dll` in `BepInEx\plugins` in the game folder.
+4. Start the game and open Mod Manager.
 
-1. Close Sea Power.
-2. Put `WiModManager.dll` in `BepInEx\plugins` in the game folder.
-3. Start the game and open Mod Manager.
+Already have BepInEx 5? Skip steps 1 and 2.
 
 To get the game's own menu back, untick WiMod Manager in the mod list and press Accept.
 
@@ -27,7 +28,9 @@ To get the game's own menu back, untick WiMod Manager in the mod list and press 
 - Adds a small folder, `Sea Power_Data\StreamingAssets\WiModManager`, so it appears in the mod list.
 - Starts a hidden command window to reopen the game after a restart.
 
-## Build
+## For developers: build it yourself
+
+You don't need this to use the mod. It turns the source code here into `WiModManager.dll`.
 
 Needs Windows and an installed copy of Sea Power with BepInEx. It uses the C# compiler that comes with Windows.
 
