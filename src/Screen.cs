@@ -56,6 +56,16 @@ namespace WiModManager
             Runner r = Runner.Instance;
         }
 
+        void ShowOriginal()
+        {
+            object o = _original;
+            ModMenuView v = _view;
+            Close();
+            v.HorizontalAlignment = _oldH;
+            v.VerticalAlignment = _oldV;
+            v.Content = o;
+        }
+
         internal static void Close()
         {
             if (_open == null) return;
@@ -86,8 +96,9 @@ namespace WiModManager
             On("TabFriends", delegate { _page = 2; _nextFriends = 0; });
             On("BtnBack", delegate { Go(MainMenuView.Instance); });
             On("BtnTools", delegate { Go(new ModdingToolsView()); });
-            On("BtnCreate", delegate { _mods.Vm.CreateModCommand.Execute(null); });
-            On("BtnClassic", delegate { object o = _original; ModMenuView v = _view; Close(); v.HorizontalAlignment = _oldH; v.VerticalAlignment = _oldV; v.Content = o; });
+            // The game opens this window inside its own menu, so that has to be showing.
+            On("BtnCreate", delegate { ModMenuViewModel menu = _mods.Vm; ShowOriginal(); menu.CreateModCommand.Execute(null); });
+            On("BtnClassic", ShowOriginal);
             On("BtnSaveProfile", SaveProfile);
             On("BtnReturn", ReturnToMine);
             On("BtnPasteCode", PasteCode);
@@ -424,8 +435,8 @@ namespace WiModManager
             Fact(p, "Type", !f.Scanned ? "Checking" : f.RunsCode || Self.Is(d) ? "Runs code" : "Content only", 4);
             Fact(p, "Source", d.IsSteam ? "Workshop" : "On this PC", 4);
 
-            if (Self.Is(d) && !d.IsChecked)
-                p.Children.Add(Box(null, 16, Para("After Accept you get the game's own Mod Manager. To come back, tick WiMod Manager there and press Accept.", "Ink", 16, 0)));
+            if (Self.IsRunning(d) && !d.IsChecked)
+                p.Children.Add(Box(null, 16, Para("After Accept you get the game's own Mod Manager. To come back, tick WiMod Manager there and press Accept." + (Self.FromModFolder ? " Then close the game and start it again." : ""), "Ink", 16, 0)));
             if (Mods.WrongVersion(d))
                 p.Children.Add(Box(null, 16, Para("This mod says it is for another game version. You are on " + UnityEngine.Application.version + ", so it may not work.", "Ink", 16, 0)));
             if (d.IsChecked && d.DllFrameworkMissing)
@@ -551,7 +562,7 @@ namespace WiModManager
             List<string> bits = new List<string>();
             if (on > 0) bits.Add(on + " turned on");
             if (off > 0) bits.Add(off + " turned off");
-            if (!a.Intersect(b).SequenceEqual(b.Intersect(a))) bits.Add("load order changed");
+            if (!Enumerable.Intersect(a, b).SequenceEqual(Enumerable.Intersect(b, a))) bits.Add("load order changed");
             string what = string.Join(", ", bits.ToArray());
             status.Text = char.ToUpper(what[0]) + what.Substring(1) + ". " + (restart
                 ? "Mods that run code only change after a restart, so the game will close and start again by itself."

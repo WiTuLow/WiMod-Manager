@@ -1,0 +1,29 @@
+WiMod Manager replaces the Mod Manager menu in Sea Power and lets you share your mods with friends.
+
+[b]What you can do[/b]
+[list]
+[*]See the mods you use in order, and drag to reorder them
+[*]Search and filter all your mods, with warnings for missing requirements and other game versions
+[*]Share your mods or a saved profile as a code, or with Steam friends who are in the game
+[*]See what a friend's list would change, then save it as a profile or switch to it
+[*]Let the game restart by itself when a code mod is turned on or off
+[/list]
+
+[b]Install[/b]
+[olist]
+[*]Subscribe to Keel, the required item, and run KeelSetup.exe once. Keel's page explains how.
+[*]Subscribe to WiMod Manager.
+[*]Turn on Keel and WiMod Manager in the Mod Manager, press Accept, then close the game and start it again.
+[/olist]
+If you installed WiMod Manager by hand before, delete WiModManager.dll from BepInEx\plugins first.
+
+[b]Turn it off[/b]
+Untick WiMod Manager in the mod list and press Accept. The game's own Mod Manager comes back.
+
+[b]Good to know[/b]
+Matching a friend's list subscribes you to the mods you are missing, after you confirm. Mods can run code, so only use lists from people you trust.
+
+[b]Source code[/b]
+https://github.com/WiTuLow/WiMod-Manager
+
+This mod was made with Claude, an AI assistant by Anthropic, which wrote the code. WiTuLow came up with the mod, decides how it works and tests it in the game. It is a fan project, not affiliated with Triassic Games or MicroProse.

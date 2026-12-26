@@ -146,7 +146,7 @@ namespace WiModManager
 
         // ---- editing
 
-        internal SearchDirectory Own { get { return All.FirstOrDefault(d => Self.Is(d)); } }
+        internal SearchDirectory Own { get { return All.FirstOrDefault(d => Self.IsRunning(d)); } }
 
         /// <summary>Only its own switch turns WiMod Manager off, not a profile that does not know it.</summary>
         void KeepSelfOn(bool on)
@@ -160,8 +160,11 @@ namespace WiModManager
         {
             SearchDirectory own = Own;
             bool on = own != null && own.IsChecked;
+            // Started from its mod folder, it needs Keel, which a profile such as an empty one turns off.
+            SearchDirectory keel = on && Self.FromModFolder ? Active.FirstOrDefault(d => d.IsSteam && d.steamId.m_PublishedFileId == KeelId) : null;
             bool ok = Singleton<FileManager>.Instance.ApplyLoadOrderProfile(name, Dirs);
             KeepSelfOn(on);
+            if (keel != null && !keel.IsChecked) Toggle(keel);
             return ok;
         }
 
@@ -341,6 +344,7 @@ namespace WiModManager
                 SharedMod mod = new SharedMod();
                 mod.Id = id;
                 SearchDirectory here = Find(id);
+                if (here != null && Self.Is(here)) continue;
                 if (here != null) mod.Updated = FactsOf(here).Updated;
                 list.Mods.Add(mod);
             }

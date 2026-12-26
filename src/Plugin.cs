@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace WiModManager
 {
-    [BepInPlugin("wimod.manager", "WiMod Manager", "0.2.0")]
+    [BepInPlugin("wimod.manager", "WiMod Manager", "0.3.0")]
     public sealed class Plugin : BaseUnityPlugin
     {
         internal static ManualLogSource Log;
@@ -26,7 +26,7 @@ namespace WiModManager
                 Harmony harmony = new Harmony("wimod.manager");
                 harmony.Patch(AccessTools.Constructor(typeof(ModMenuView), Type.EmptyTypes),
                     null, new HarmonyMethod(typeof(Plugin), "AfterModMenuOpened"));
-                Log.LogInfo("Ready. The new menu opens from Mod Manager.");
+                Log.LogInfo("Ready, started from " + (Self.FromModFolder ? "its mod folder" : "BepInEx\\plugins") + ". The new menu opens from Mod Manager.");
             }
             catch (Exception e)
             {

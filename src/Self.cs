@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using SeaPower;
@@ -7,14 +8,32 @@ using UnityEngine;
 namespace WiModManager
 {
     /// <summary>
-    /// WiMod Manager's own line in the mod list. The plugin is loaded by BepInEx whatever the list says,
-    /// so it adds a small folder the game lists as a mod, and that line's tick decides which menu opens.
+    /// WiMod Manager's own line in the mod list. As a Workshop mod, Keel only starts it when that line is
+    /// ticked. Copied into BepInEx\plugins it always starts, so there it adds a small folder the game lists
+    /// as a mod, and that line's tick decides which menu opens.
     /// </summary>
     static class Self
     {
-        const string FolderName = "WiModManager";
+        const string FolderName = "WiModManager", FileName = "WiModManager.dll";
+        static readonly Dictionary<string, bool> Known = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>True when a mod loader started it from a mod folder, false when BepInEx did from its plugins folder.</summary>
+        internal static readonly bool FromModFolder = !(typeof(Self).Assembly.Location ?? "").StartsWith(
+            BepInEx.Paths.PluginPath + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
         internal static bool Is(SearchDirectory d)
+        {
+            string folder = d.DirectoryInfo.FullName;
+            bool known;
+            if (!Known.TryGetValue(folder, out known))
+                Known[folder] = known = IsListEntry(d) || File.Exists(Path.Combine(folder, FileName));
+            return known;
+        }
+
+        /// <summary>The line whose tick decides about the copy that is running.</summary>
+        internal static bool IsRunning(SearchDirectory d) { return FromModFolder ? Is(d) : IsListEntry(d); }
+
+        static bool IsListEntry(SearchDirectory d)
         {
             return string.Equals(d.DirectoryInfo.Name, FolderName, StringComparison.OrdinalIgnoreCase);
         }
@@ -22,6 +41,12 @@ namespace WiModManager
         internal static void AddToModList()
         {
             string folder = Path.Combine(Application.streamingAssetsPath, FolderName), info = Path.Combine(folder, "_info.ini");
+            if (FromModFolder)
+            {
+                // Left over from a copy in BepInEx\plugins: that line would do nothing now.
+                if (File.Exists(info) && Directory.GetFileSystemEntries(folder).Length == 1) Directory.Delete(folder, true);
+                return;
+            }
             if (File.Exists(info)) return;
             Directory.CreateDirectory(folder);
             File.WriteAllText(info, string.Join("\r\n", new[]
@@ -39,6 +64,7 @@ namespace WiModManager
         /// <summary>The saved tick: true, false, or null when the list was never saved with this line in it.</summary>
         internal static bool? SavedTick()
         {
+            if (FromModFolder) return true; // it would not have been started otherwise
             IniHandler ini = Utils.openPersistentIniFile("", "usersettings.ini", true, false);
             if (ini == null) return null;
             int count = ini.readValue("LoadOrder", "NumberOfModFiles", 0, true);

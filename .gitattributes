@@ -1,0 +1,2 @@
+# Keep files byte for byte, so everyone's build gives the same DLL.
+* -text

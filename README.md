@@ -48,13 +48,13 @@ To get the game's own menu back, untick WiMod Manager in the mod list and press 
 
 You don't need this to use the mod. It turns the source code here into `WiModManager.dll`.
 
-Needs Windows and an installed copy of Sea Power with BepInEx. It uses the C# compiler that comes with Windows.
+Needs Windows, an installed copy of Sea Power with BepInEx, and the Visual Studio 2022 Build Tools.
 
 ```powershell
 .\build.ps1 -Game "C:\Program Files (x86)\Steam\steamapps\common\Sea Power"
 ```
 
-The result is `bin\WiModManager.dll`.
+The result is `bin\WiModManager.dll`, and the folder for the Steam Workshop in `bin\workshop`. The same source, compiler and game version always give exactly the same file.
 
 ## Made with AI
 
