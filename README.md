@@ -10,6 +10,20 @@ A replacement for the Mod Manager menu in [Sea Power](https://store.steampowered
 - See what a friend's list would change, then save it as a profile or switch to it
 - Restart the game automatically when a code mod is turned on or off
 
+## Screenshots
+
+The mods you use, in order, with your saved profiles next to them:
+
+![The mods in use, saved profiles and details of the selected mod](images/mods-in-use.jpg)
+
+All your installed mods, with search and filters:
+
+![All installed mods with checkboxes, search and filters](images/all-mods.jpg)
+
+A friend's code shows what would change before you use it:
+
+![A shared profile compared with the mods in use](images/friends-mods.jpg)
+
 ## Install
 
 1. Subscribe to [Keel](https://steamcommunity.com/sharedfiles/filedetails/?id=3835527459) on the Steam Workshop. Its setup installs BepInEx, which Sea Power needs to load code mods.
