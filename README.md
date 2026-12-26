@@ -1,5 +1,7 @@
 # WiMod Manager
 
+<a href="https://github.com/WiTuLow/WiMod-Manager/releases/latest"><img src="images/download.png" alt="Download here" width="260"></a>
+
 A replacement for the Mod Manager menu in [Sea Power](https://store.steampowered.com/app/1286220/), with a way to share mod lists with friends.
 
 - See the mods in use as an ordered list, and drag to reorder them
