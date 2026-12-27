@@ -9,16 +9,17 @@ using UnityEngine;
 
 namespace WiModManager
 {
-    [BepInPlugin("wimod.manager", "WiMod Manager", "0.3.3")]
+    [BepInPlugin("wimod.manager", "WiMod Manager", "0.3.4")]
     public sealed class Plugin : BaseUnityPlugin
     {
         internal static ManualLogSource Log;
-        internal static ConfigEntry<bool> Enabled;
+        internal static ConfigEntry<bool> Enabled, WithNeeds;
 
         void Awake()
         {
             Log = Logger;
             Enabled = Config.Bind("General", "Enabled", true, "Show the new mod menu instead of the game's own.");
+            WithNeeds = Config.Bind("General", "TurnOnNeededMods", true, "Turning on a mod also turns on the installed mods it needs.");
             try { Self.AddToModList(); }
             catch (Exception e) { Log.LogWarning("Could not add WiMod Manager to the mod list: " + e.Message); }
             try

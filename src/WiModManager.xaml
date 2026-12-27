@@ -110,6 +110,7 @@
             <TextBlock x:Name="SearchHint" Style="{StaticResource Note}" Margin="13,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
           </Grid>
           <StackPanel x:Name="Filters" Orientation="Horizontal"/>
+          <Button x:Name="WithNeeds" Style="{StaticResource Flat}" Padding="9,0" Margin="0,8,0,0" ToolTip="When you turn on a mod, the installed mods it needs are turned on too"/>
         </StackPanel>
 
         <DockPanel x:Name="PageActive" Grid.Row="2">

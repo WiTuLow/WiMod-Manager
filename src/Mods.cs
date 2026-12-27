@@ -186,6 +186,40 @@ namespace WiModManager
             if (act.Count > 0) PlaceAfter(d, act[act.Count - 1]); // new mods join at the end of the list in use
         }
 
+        /// <summary>The player's own click on a mod, which can bring the mods it needs along.</summary>
+        internal void Switch(SearchDirectory d)
+        {
+            Toggle(d);
+            if (d.IsChecked && Plugin.WithNeeds.Value) BringNeeds(d, new HashSet<SearchDirectory>());
+        }
+
+        /// <summary>Turns on a mod that another one needs, above it when that one is in use.</summary>
+        internal void TurnOnFor(SearchDirectory needed, SearchDirectory by)
+        {
+            if (!needed.IsChecked) Toggle(needed);
+            PlaceAbove(needed, by);
+            if (Plugin.WithNeeds.Value) BringNeeds(needed, new HashSet<SearchDirectory>());
+        }
+
+        /// <summary>Turns on the installed mods this one needs, and what those need, each above the mod that needs it.</summary>
+        void BringNeeds(SearchDirectory d, HashSet<SearchDirectory> seen)
+        {
+            if (!seen.Add(d)) return; // two mods can name each other
+            foreach (Need n in Needs.Of(this, d))
+            {
+                if (n.Here == null || n.Replaced || n.Here.IsChecked && !n.TooLow || seen.Contains(n.Here)) continue;
+                if (!n.Here.IsChecked) Toggle(n.Here);
+                PlaceAbove(n.Here, d);
+                BringNeeds(n.Here, seen);
+            }
+        }
+
+        void PlaceAbove(SearchDirectory d, SearchDirectory other)
+        {
+            int at = Active.IndexOf(other);
+            if (at >= 0 && Active.IndexOf(d) > at) MoveTo(d, at);
+        }
+
         void PlaceAfter(SearchDirectory d, SearchDirectory target)
         {
             Dirs.Remove(d);

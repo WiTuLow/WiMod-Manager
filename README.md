@@ -6,6 +6,7 @@ A replacement for the Mod Manager menu in [Sea Power](https://store.steampowered
 
 - See the mods in use as an ordered list, and drag to reorder them
 - Search and filter all installed mods, with warnings for missing requirements and other game versions
+- See which mods a mod needs, by name, and turn them on or download them from the same place
 - Share the mods you use, or a saved profile, as a code or with Steam friends who are in the game
 - See what a friend's list would change, then save it as a profile or switch to it
 - Restart the game automatically when a code mod is turned on or off
@@ -37,9 +38,10 @@ To get the game's own menu back, untick WiMod Manager in the mod list and press 
 
 ## What it does on your PC
 
-- Downloads mods only through the Steam Workshop, and only after you confirm the list. This subscribes you to them, and you stay subscribed until you unsubscribe in Steam.
+- Downloads mods only through the Steam Workshop: a friend's list after you confirm it, or one needed mod when you press Get it. This subscribes you to them, and you stay subscribed until you unsubscribe in Steam.
 - Accepts only Workshop items made for Sea Power. Those mods can run code, so use lists from people you trust.
-- Names the mods that run code before you turn them on.
+- Turning on a mod also turns on the installed mods it needs. Untick "Auto turn on mod dependencies" to stop that.
+- Names the mods that run code before you accept a change.
 - Shares your mod list through your Steam status only while sharing is on. Steam friends can see it then, and people in the same Steam lobby may be able to as well. It stays on when you leave the menu, until you stop it, apply changes or close the game.
 - Changes the mod list and profiles in the game's `usersettings.ini`.
 - Adds a small folder, `Sea Power_Data\StreamingAssets\WiModManager`, so it appears in the mod list.

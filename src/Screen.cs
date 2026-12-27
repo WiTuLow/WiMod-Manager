@@ -30,6 +30,7 @@ namespace WiModManager
         SearchDirectory _selected;
         string _filter = "All";
         string _deleteProfile; // profile waiting for a second click to delete
+        int _needsKnown;
         int _page; // 0 in use, 1 all mods, 2 friends
         bool _dirty = true, _copied;
         string _copiedProfile; // profile whose code was copied last
@@ -47,6 +48,7 @@ namespace WiModManager
         internal static void Open(ModMenuView view)
         {
             Close();
+            Needs.Retry();
             Screen s = new Screen(view);
             s.Refresh();
             view.Content = s._root;
@@ -103,6 +105,7 @@ namespace WiModManager
             On("TabMods", delegate { _page = 0; });
             On("TabLibrary", delegate { _page = 1; });
             On("TabFriends", delegate { _page = 2; _nextFriends = 0; });
+            On("WithNeeds", delegate { Plugin.WithNeeds.Value = !Plugin.WithNeeds.Value; });
             On("BtnBack", delegate { Go(MainMenuView.Instance); });
             On("BtnTools", delegate { Go(new ModdingToolsView()); });
             // The game opens this window inside its own menu, so that has to be showing.
@@ -139,6 +142,13 @@ namespace WiModManager
             Screen s = _open;
             if (s == null) return;
             if (Mods.FactsChanged) { Mods.FactsChanged = false; s._dirty = true; }
+            if (Needs.Changed) { Needs.Changed = false; s._dirty = true; }
+            int known = Needs.Known(s._mods);
+            if (known != s._needsKnown) { s._needsKnown = known; s._dirty = true;
+#if TEST
+                foreach (SearchDirectory d in s._mods.All) foreach (Need n in Needs.Of(s._mods, d)) if (n.Here == null) Plugin.Log.LogInfo("TEST missing: " + Mods.NameOf(d) + " needs " + n.Id);
+#endif
+            }
             if (s._sync.Dirty) { s._sync.Dirty = false; s._dirty = true; }
             if (s._page == 2 && UnityEngine.Time.realtimeSinceStartup > s._nextFriends)
             {
@@ -146,6 +156,7 @@ namespace WiModManager
                 s._friends = Presence.FriendsInGame();
                 s._dirty = true;
             }
+            if (s._drag == null && !s._root.IsMouseCaptureWithin) Needs.TakeArrived(s._mods);
             // A held mouse button means a click is in progress; rebuilding now would lose it.
             if (s._dirty && s._drag == null && !s._root.IsMouseCaptureWithin) s.Refresh();
         }
@@ -270,11 +281,17 @@ namespace WiModManager
             return Mods.WrongVersion(d) ? "Other version" : null;
         }
 
-        static string IssueText(SearchDirectory d)
+        static string IssueText(SearchDirectory d, List<Need> needs)
         {
             // The first line is the tooltip of the original menu ("Click for fixes"); only the reasons are wanted.
             string[] lines = (d.DependencyIssuesText ?? "").Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
             string[] rest = lines.Where(l => l.IndexOf("Click for fixes", StringComparison.OrdinalIgnoreCase) < 0).ToArray();
+            // The game only knows the number of a mod that is not installed.
+            for (int i = 0; i < rest.Length; i++)
+            {
+                Need n = needs.FirstOrDefault(x => x.Here == null && rest[i].Contains(x.Id.ToString()));
+                if (n != null && Needs.KnownName(n) != null) rest[i] = (Needs.IsGone(n) ? "No longer available: " : "Not installed: ") + Needs.KnownName(n);
+            }
             return rest.Length > 0 ? string.Join("\n", rest) : "Something this mod needs is missing or in the wrong place.";
         }
 
@@ -390,6 +407,15 @@ namespace WiModManager
                 filters.Children.Add(b);
             }
 
+            Button with = Get<Button>("WithNeeds");
+            StackPanel line = new StackPanel();
+            line.Orientation = Orientation.Horizontal;
+            line.Children.Add(Tick(Plugin.WithNeeds.Value));
+            TextBlock words = Text("Auto turn on mod dependencies", "Ink", 15);
+            words.Margin = new Thickness(10, 0, 0, 0);
+            line.Children.Add(words);
+            with.Content = line;
+
             StackPanel list = Get<StackPanel>("LibraryList");
             list.Children.Clear();
             string wanted = query.Trim();
@@ -411,7 +437,7 @@ namespace WiModManager
                 {
                     SearchDirectory d = item;
                     Grid g = Columns(Px(38), Star, GridLength.Auto, GridLength.Auto);
-                    Button tick = Btn("", "Flat", delegate { _selected = d; _mods.Toggle(d); });
+                    Button tick = Btn("", "Flat", delegate { _selected = d; _mods.Switch(d); });
                     tick.Padding = new Thickness(9, 0, 0, 0);
                     tick.ToolTip = d.IsChecked ? "Turn off" : "Turn on";
                     tick.Content = Tick(d.IsChecked);
@@ -457,6 +483,9 @@ namespace WiModManager
             Fact(p, "Made for", Mods.MadeFor(d), 4);
             Fact(p, "Type", !f.Scanned ? "Checking" : Mods.IsTool(d) ? "Tool, runs code" : f.RunsCode ? "Content, runs code" : "Content only", 4);
             Fact(p, "Source", d.IsSteam ? "Workshop" : "On this PC", 4);
+            List<Need> needs = Needs.Of(_mods, d);
+            Needs.LookUpNames(needs);
+            for (int i = 0; i < needs.Count; i++) NeedRow(p, i == 0 ? "Needs" : "", d, needs[i]);
 
             if (Self.IsRunning(d) && !d.IsChecked)
                 p.Children.Add(Box(null, 16, Para("After Accept you get the game's own Mod Manager. To come back, tick WiMod Manager there and press Accept." + (Self.FromModFolder ? " Then close the game and start it again." : ""), "Ink", 16, 0)));
@@ -465,10 +494,14 @@ namespace WiModManager
             if (d.IsChecked && d.DllFrameworkMissing)
                 p.Children.Add(Box(null, 16, Para("This mod runs code, and the game did not find a mod loader for it.", "Ink", 16, 0)));
             if (d.HasDependencyIssues)
-                p.Children.Add(Box(null, 16, Para(IssueText(d), "Ink", 16, 0),
-                    Row(Btn("Fix this", "Main", delegate { _mods.Vm.EnableDependenciesCommand.Execute(d); _mods.Vm.FixDependencyOrderCommand.Execute(d); }))));
+            {
+                Border box = Box(null, 16, Para(IssueText(d, needs), "Ink", 16, 0));
+                if (needs.Count == 0 || needs.Any(Needs.Fixable))
+                    ((StackPanel)box.Child).Children.Add(Row(Btn("Fix this", "Main", delegate { _mods.Vm.EnableDependenciesCommand.Execute(d); _mods.Vm.FixDependencyOrderCommand.Execute(d); })));
+                p.Children.Add(box);
+            }
 
-            Button toggle = Btn(d.IsChecked ? "Turn off" : "Turn on", d.IsChecked ? "Quiet" : "Main", delegate { _mods.Toggle(d); });
+            Button toggle = Btn(d.IsChecked ? "Turn off" : "Turn on", d.IsChecked ? "Quiet" : "Main", delegate { _mods.Switch(d); });
             toggle.Margin = new Thickness(0, 16, 0, 0);
             p.Children.Add(toggle);
             if (at >= 0)
@@ -485,6 +518,40 @@ namespace WiModManager
 
             string about = (d.Description ?? "").Trim();
             if (about.Length > 0 && about != "MISSING TEXT") p.Children.Add(Para(about, "Soft", 16, 18));
+        }
+
+        void NeedRow(StackPanel p, string label, SearchDirectory d, Need n)
+        {
+            Grid g = Columns(Px(100), Star, GridLength.Auto);
+            g.Margin = new Thickness(0, 4, 0, 0);
+            Put(g, Text(label, "Soft", 16), 0);
+            bool missing = n.Here == null && !n.Replaced && !Needs.IsGone(n);
+            TextBlock name = Para(Needs.NameOf(n), missing ? "Blue" : "Ink", 16, 0);
+            name.Margin = new Thickness(0, 0, 10, 0);
+            Put(g, name, 1);
+            if (missing)
+            {
+                name.Background = Paint("Clear"); // so the whole name takes the click
+                name.ToolTip = "Open its Workshop page";
+                name.Cursor = Cursors.Hand;
+                name.MouseLeftButtonUp += delegate { Do(delegate { Needs.OpenPage(n.Id); }); };
+                Offer offer = Needs.OfferOf(n);
+                Fetching now = Needs.DownloadOf(n);
+                if (now != null && !now.Failed) Put(g, Text("Downloading " + now.Percent + "%", "Soft", 16), 2);
+                else if (offer != null && offer.Usable)
+                {
+                    Button get = Btn(now != null ? "Try again" : offer.Size > 0 ? "Get it (" + Mods.SizeText(offer.Size) + ")" : "Get it", "Quiet", delegate { Needs.Download(n, d); });
+                    get.ToolTip = now != null ? "The download failed or stopped" : "Subscribes to it on the Steam Workshop and downloads it";
+                    Put(g, get, 2);
+                }
+                else Put(g, Btn("Open page", "Quiet", delegate { Needs.OpenPage(n.Id); }), 2);
+            }
+            else if (n.Here != null && !n.Here.IsChecked && !n.Replaced)
+                Put(g, Btn("Turn on", "Quiet", delegate { _mods.TurnOnFor(n.Here, d); }), 2);
+            else
+                Put(g, Text(n.Replaced ? "Keel does this" : n.Here == null ? "No longer available" : n.TooLow ? "Move it higher" : "On",
+                    n.TooLow ? "Orange" : "Soft", 16), 2);
+            p.Children.Add(g);
         }
 
         void Fact(StackPanel p, string label, string value, float top)

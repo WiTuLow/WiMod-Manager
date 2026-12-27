@@ -12,7 +12,7 @@ New-Item -ItemType Directory -Force $bin | Out-Null
 $refs = Get-ChildItem "$Game\Sea Power_Data\Managed" -Filter *.dll | Sort-Object Name | ForEach-Object { "/r:$($_.FullName)" }
 $refs += "/r:$Game\BepInEx\core\BepInEx.dll", "/r:$Game\BepInEx\core\0Harmony.dll"
 $define = if ($Test) { 'TEST' } else { 'RELEASE' }
-$src = 'Flags', 'Mods', 'Plugin', 'Screen', 'Self', 'ShareCode', 'Sync' | ForEach-Object { "$here\src\$_.cs" }
+$src = 'Flags', 'Mods', 'Needs', 'Plugin', 'Screen', 'Self', 'ShareCode', 'Sync' | ForEach-Object { "$here\src\$_.cs" }
 & $Csc /nologo /noconfig /nostdlib+ /target:library /optimize+ /deterministic+ /debug- /langversion:7.3 /warn:3 /utf8output "/pathmap:$here=/" "/define:$define" "/out:$bin\WiModManager.dll" "/resource:$here\src\WiModManager.xaml,WiModManager.xaml" $refs $src
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if (-not $Test) {

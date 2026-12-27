@@ -205,7 +205,7 @@ namespace WiModManager
             Dirty = true;
         }
 
-        static string Short(string s)
+        internal static string Short(string s)
         {
             s = ShareCode.Plain(s);
             return s.Length > 80 ? s.Substring(0, 80) + "..." : s;
