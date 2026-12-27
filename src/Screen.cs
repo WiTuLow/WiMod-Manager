@@ -66,6 +66,15 @@ namespace WiModManager
             v.Content = o;
         }
 
+        /// <summary>After an unexpected error: the game's own menu, instead of one that no longer responds.</summary>
+        internal static void GiveUp()
+        {
+            Screen s = _open;
+            if (s == null) return;
+            try { s.ShowOriginal(); }
+            catch (Exception e) { Plugin.Log.LogError(e); _open = null; }
+        }
+
         internal static void Close()
         {
             if (_open == null) return;
@@ -227,6 +236,7 @@ namespace WiModManager
         void Refresh()
         {
             _dirty = false;
+            _mods.ScanInBackground(); // the game can add a mod while this is open
             Get<FrameworkElement>("PageActive").Visibility = Show(_page == 0);
             Get<FrameworkElement>("PageLibrary").Visibility = Show(_page == 1);
             Get<FrameworkElement>("LibraryTools").Visibility = Show(_page == 1);
@@ -237,10 +247,20 @@ namespace WiModManager
             string[] tabs = { "TabMods", "TabLibrary", "TabFriends" };
             for (int i = 0; i < tabs.Length; i++) Get<Button>(tabs[i]).Style = Look(i == _page ? "Main" : "Quiet");
             Get<Button>("TabMods").Content = "In use (" + _mods.Active.Count + ")";
+            Get<Button>("TabFriends").Content = Presence.Sharing ? "Friends (sharing)" : "Play with friends";
             if (_page == 2) { DrawShare(); DrawJoin(); }
             else { if (_page == 0) DrawActive(); else DrawLibrary(); DrawDetails(); }
             DrawProfiles();
             DrawFooter();
+        }
+
+        /// <summary>Names the mods that run code, or null when none of these do.</summary>
+        static string CodeNote(IEnumerable<SearchDirectory> mods)
+        {
+            List<SearchDirectory> list = mods.Where(d => !Self.Is(d)).ToList();
+            if (list.Any(d => !Mods.FactsOf(d).Scanned)) return "Checking which of these mods run code.";
+            string[] names = list.Where(d => Mods.FactsOf(d).RunsCode).Select(d => Mods.NameOf(d)).ToArray();
+            return names.Length == 0 ? null : "Runs code on your PC: " + string.Join(", ", names) + ".";
         }
 
         string Issue(SearchDirectory d)
@@ -555,7 +575,8 @@ namespace WiModManager
             bool changed = _mods.Changed, restart = changed && _mods.RestartNeeded, busy = _sync.Step == SyncStep.Downloading;
             TextBlock status = Get<TextBlock>("Status");
             Button apply = Get<Button>("BtnApply");
-            apply.IsEnabled = changed && !busy;
+            List<SearchDirectory> turnedOn = _mods.TurnedOn;
+            apply.IsEnabled = changed && !busy && turnedOn.All(d => Mods.FactsOf(d).Scanned);
             Get<Button>("BtnUndo").IsEnabled = changed && !busy;
             apply.Content = restart ? "Accept and Restart" : "Accept";
             status.Foreground = Paint(changed ? "Yellow" : "Soft");
@@ -568,13 +589,15 @@ namespace WiModManager
             if (!Enumerable.Intersect(a, b).SequenceEqual(Enumerable.Intersect(b, a))) bits.Add("load order changed");
             string what = string.Join(", ", bits.ToArray());
             status.Text = char.ToUpper(what[0]) + what.Substring(1) + ". " + (restart
-                ? "Mods that run code only change after a restart, so the game will close and start again by itself."
+                ? "The game will close and start again by itself."
                 : "The main menu will reload.");
+            string code = CodeNote(turnedOn);
+            if (code != null) status.Text += "\n" + code + " Only accept if you trust them.";
         }
 
         void Apply()
         {
-            if (!_mods.Changed || _sync.Step == SyncStep.Downloading) return;
+            if (!_mods.Changed || _sync.Step == SyncStep.Downloading || _mods.TurnedOn.Any(d => !Mods.FactsOf(d).Scanned)) return;
             bool restart = _mods.RestartNeeded;
             FileManager files = Singleton<FileManager>.Instance;
             files.SaveDirectories(_mods.Dirs);
@@ -618,8 +641,8 @@ namespace WiModManager
                 : Btn("Share with Steam friends", "Main", delegate { if (Presence.Share(code)) _sharedCode = code; else _pasteError = "Steam didn't accept the list. Use Copy code instead."; });
             p.Children.Add(Row(share, Btn(_copied ? "Code copied" : "Copy code", "Quiet", delegate { SetClipboard(code); _copied = true; _copiedProfile = null; })));
             p.Children.Add(Para(Presence.Sharing
-                ? "Steam friends who are in the game with this menu can see your list."
-                : "Sharing shows your list to Steam friends who are in the game. A copied code works for anyone, at any time.", "Soft", 15, 10));
+                ? "Sharing is on, also after you leave this menu. It stops when you press Stop sharing, apply changes or close the game."
+                : "Sharing shows your list to Steam friends who are in the game. People in the same Steam lobby may be able to see it too. A copied code works for anyone, at any time.", "Soft", 15, 10));
             p.Children.Add(Para("To share a saved profile instead, press Share next to it under Mod Profiles.", "Soft", 15, 6));
 
             TextBlock head = Para("Friends in Sea Power now", "Ink", 19, 26);
@@ -660,6 +683,7 @@ namespace WiModManager
             Get<Button>("BtnPasteCode").IsEnabled = !busy;
             string error = _pasteError ?? _sync.Error;
             if (error != null) p.Children.Add(Para(error, "Orange", 16, 12));
+            if (_sync.Note != null) p.Children.Add(Para(_sync.Note, "Orange", 16, 12));
 
             if (_sync.Step == SyncStep.Checking) p.Children.Add(Para("Looking up mods on the Workshop", "Soft", 16, 20));
             else if (_sync.Step == SyncStep.Review) DrawReview(p);
@@ -669,7 +693,16 @@ namespace WiModManager
 
         void PasteCode()
         {
-            _checkedCode = (GetClipboard() ?? "").Trim();
+            string copied = GetClipboard() ?? "";
+            if (copied.Length > ShareCode.MaxLength)
+            {
+                _checkedCode = "";
+                Get<TextBox>("CodeField").Text = "";
+                _sync.Cancel();
+                _pasteError = "The text you copied is too long to be a mod code.";
+                return;
+            }
+            _checkedCode = copied.Trim();
             Get<TextBox>("CodeField").Text = _checkedCode;
             CheckCode();
         }
@@ -731,11 +764,12 @@ namespace WiModManager
             if (_sync.NewerHere.Count > 0) p.Children.Add(Box(null, 14, Para("You have a newer version of " + string.Join(", ", _sync.NewerHere.Select(d => Mods.NameOf(d)).ToArray()) + ". Your friend needs to update.", "Ink", 16, 0)));
             if (_sync.Unavailable.Count + target.LocalCount > 0)
                 p.Children.Add(Box(null, 14, Para("Can't be matched: " + string.Join(", ", _sync.Unavailable.Concat(target.LocalCount > 0 ? new[] { NotOnWorkshop(target.LocalCount) } : new string[0]).ToArray()) + ".", "Ink", 16, 0)));
-            List<SearchDirectory> code = on.Where(d => Mods.FactsOf(d).RunsCode).ToList();
-            if (_sync.ToGet.Count > 0 || code.Count > 0)
-                p.Children.Add(Box(null, 14, Para((code.Count > 0 ? "Runs code on your PC: " + string.Join(", ", code.Select(d => Mods.NameOf(d)).ToArray()) + ". " : "") +
-                    (_sync.ToGet.Count > 0 ? "Mods you download may also run code. " : "") + "Only continue if you trust these mods.", "Ink", 16, 0)));
+            string code = CodeNote(on);
             bool fetch = _sync.ToGet.Count + _sync.Outdated.Count > 0;
+            if (fetch || code != null)
+                p.Children.Add(Box(null, 14, Para((code != null ? code + " " : "") +
+                    (fetch ? "Mods you download or update may also run code. You will see which ones before they are turned on. " : "") + "Only continue if you trust these mods.", "Ink", 16, 0)));
+            if (_sync.ToGet.Count > 0) p.Children.Add(Para("Downloading subscribes you to these mods in Steam.", "Soft", 15, 10));
             Button save = Btn(named && fetch ? "Download and save" : "Save as profile", named ? "Main" : "Quiet", delegate { _sync.Accept(true); });
             Button use = Btn(named ? "Use it now" : fetch ? "Download and match" : "Match mods", named ? "Quiet" : "Main", delegate { _sync.Accept(false); });
             Button cancel = Btn("Cancel", "Quiet", _sync.Cancel);
@@ -769,6 +803,9 @@ namespace WiModManager
             List<UIElement> parts = new List<UIElement> { head };
             if (gaps.Count > 0) parts.Add(Para((saved != null ? "Left out: " : "Not matched: ") + string.Join(", ", gaps.ToArray()) + ".", "Ink", 16, 6));
             if (_sync.Target.LocalCount > 0) parts.Add(Para("Your friend's list also has " + NotOnWorkshop(_sync.Target.LocalCount) + ".", "Ink", 16, 6));
+            string code = CodeNote(_sync.Target.Mods.Select(m => _mods.Find(m.Id)).Where(d => d != null && (saved != null || !_mods.SavedActive.Contains(d))));
+            if (code != null) parts.Add(Para(code + " Only use them if you trust them.", "Orange", 16, 6));
+            if (_sync.ToGet.Count > 0) parts.Add(Para("You stay subscribed to the downloaded mods until you unsubscribe in Steam.", "Soft", 15, 6));
             if (saved != null)
             {
                 parts.Add(Para("It is in your Mod Profiles. The mods you use now haven't changed.", "Ink", 16, 6));

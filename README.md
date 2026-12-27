@@ -37,9 +37,10 @@ To get the game's own menu back, untick WiMod Manager in the mod list and press 
 
 ## What it does on your PC
 
-- Downloads mods only through the Steam Workshop, and only after you confirm the list. This subscribes you to them.
+- Downloads mods only through the Steam Workshop, and only after you confirm the list. This subscribes you to them, and you stay subscribed until you unsubscribe in Steam.
 - Accepts only Workshop items made for Sea Power. Those mods can run code, so use lists from people you trust.
-- Shares your mod list through your Steam status only while sharing is on.
+- Names the mods that run code before you turn them on.
+- Shares your mod list through your Steam status only while sharing is on. Steam friends can see it then, and people in the same Steam lobby may be able to as well. It stays on when you leave the menu, until you stop it, apply changes or close the game.
 - Changes the mod list and profiles in the game's `usersettings.ini`.
 - Adds a small folder, `Sea Power_Data\StreamingAssets\WiModManager`, so it appears in the mod list.
 - Starts a hidden command window to reopen the game after a restart.

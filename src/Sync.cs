@@ -67,7 +67,8 @@ namespace WiModManager
                 SteamFriends.RequestFriendRichPresence(id); // answer arrives later and shows on the next refresh
                 Friend f = new Friend();
                 f.Id = id;
-                f.Name = SteamFriends.GetFriendPersonaName(id);
+                f.Name = ShareCode.Plain(SteamFriends.GetFriendPersonaName(id));
+                if (f.Name.Length == 0) f.Name = "Steam friend";
                 f.List = Read(id);
                 found.Add(f);
             }
@@ -100,10 +101,12 @@ namespace WiModManager
         const float StallSeconds = 180f;
         readonly Mods _mods;
         int _run; // raising this abandons any coroutine still going
+        int _subscribed; // mods this download subscribed to, or was subscribing to
 
         internal SyncStep Step = SyncStep.Idle;
         internal string From = "your friend";
         internal string Error;
+        internal string Note; // what a stopped download left behind
         internal SharedList Target;
         internal List<Missing> ToGet = new List<Missing>();
         internal List<string> Unavailable = new List<string>();
@@ -116,7 +119,13 @@ namespace WiModManager
 
         internal Sync(Mods mods) { _mods = mods; }
 
-        internal void Cancel() { _run++; Step = SyncStep.Idle; Target = null; Error = null; Dirty = true; }
+        internal void Cancel()
+        {
+            Note = Step == SyncStep.Downloading && _subscribed > 0
+                ? "Stopped. You are still subscribed to " + Mods.Count(_subscribed) + " from this list, so Steam keeps downloading. Unsubscribe in Steam if you don't want them."
+                : null;
+            _run++; Step = SyncStep.Idle; Target = null; Error = null; Dirty = true;
+        }
 
         internal void Start(SharedList target, string from)
         {
@@ -124,6 +133,7 @@ namespace WiModManager
             Target = target;
             From = from;
             Error = null;
+            Note = null;
             SavedAs = null;
             ToGet.Clear(); Unavailable.Clear(); Outdated.Clear(); NewerHere.Clear(); Failed.Clear();
             Step = SyncStep.Checking;
@@ -197,7 +207,7 @@ namespace WiModManager
 
         static string Short(string s)
         {
-            s = (s ?? "").Replace('\n', ' ').Replace('\r', ' ').Trim();
+            s = ShareCode.Plain(s);
             return s.Length > 80 ? s.Substring(0, 80) + "..." : s;
         }
 
@@ -208,6 +218,7 @@ namespace WiModManager
             if (Step != SyncStep.Review) return;
             Step = SyncStep.Downloading;
             BytesDone = 0; BytesTotal = DownloadSize;
+            _subscribed = 0;
             Dirty = true;
             Runner.Run(Fetch(_run, asProfile));
         }
@@ -218,6 +229,7 @@ namespace WiModManager
             foreach (Missing m in ToGet)
             {
                 bool done = false; EResult res = EResult.k_EResultFail;
+                _subscribed++;
                 CallResult<RemoteStorageSubscribePublishedFileResult_t> call = CallResult<RemoteStorageSubscribePublishedFileResult_t>.Create(null);
                 call.Set(SteamUGC.SubscribeItem(new PublishedFileId_t(m.Id)),
                     delegate(RemoteStorageSubscribePublishedFileResult_t r, bool io) { res = io ? EResult.k_EResultIOFailure : r.m_eResult; done = true; });
@@ -226,7 +238,7 @@ namespace WiModManager
                 call.Dispose();
                 if (run != _run) yield break;
                 if (res == EResult.k_EResultOK) { waiting[m.Id] = m.Name; SteamUGC.DownloadItem(new PublishedFileId_t(m.Id), true); }
-                else { Plugin.Log.LogWarning("Could not subscribe to " + m.Id + ": " + res); Failed.Add(m.Name); }
+                else { _subscribed--; Plugin.Log.LogWarning("Could not subscribe to " + m.Id + ": " + res); Failed.Add(m.Name); }
             }
             foreach (SearchDirectory d in Outdated)
             {

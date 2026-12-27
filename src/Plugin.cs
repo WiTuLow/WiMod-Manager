@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace WiModManager
 {
-    [BepInPlugin("wimod.manager", "WiMod Manager", "0.3.2")]
+    [BepInPlugin("wimod.manager", "WiMod Manager", "0.3.3")]
     public sealed class Plugin : BaseUnityPlugin
     {
         internal static ManualLogSource Log;
@@ -78,7 +78,7 @@ namespace WiModManager
         void Update()
         {
             try { Screen.Tick(); }
-            catch (Exception e) { Plugin.Log.LogError(e); Screen.Close(); }
+            catch (Exception e) { Plugin.Log.LogError(e); Screen.GiveUp(); }
         }
     }
 }

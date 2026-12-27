@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 
 namespace WiModManager
@@ -29,6 +30,7 @@ namespace WiModManager
     {
         const string Prefix = "SPM1-";
         const int MaxMods = 400, MaxName = 60;
+        public const int MaxLength = 20000;
         const string Digits = "0123456789abcdefghijklmnopqrstuvwxyz";
 
         public static string Encode(SharedList list)
@@ -59,7 +61,7 @@ namespace WiModManager
         {
             list = null;
             error = "That is not a mod code. Copy the whole code, starting with SPM1.";
-            if (string.IsNullOrEmpty(text) || text.Length > 20000) return false;
+            if (string.IsNullOrEmpty(text) || text.Length > MaxLength) return false;
             StringBuilder clean = new StringBuilder();
             foreach (char c in text) if (!char.IsWhiteSpace(c) && c != '`') clean.Append(c);
             string s = clean.ToString();
@@ -107,13 +109,31 @@ namespace WiModManager
             return true;
         }
 
+        /// <summary>
+        /// A name from someone else without line breaks or invisible characters, such as those that
+        /// reverse the direction of the text around them.
+        /// </summary>
+        public static string Plain(string s)
+        {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < (s ?? "").Length; i++)
+            {
+                UnicodeCategory kind = CharUnicodeInfo.GetUnicodeCategory(s, i);
+                int size = char.IsSurrogatePair(s, i) ? 2 : 1;
+                if (kind == UnicodeCategory.Control || kind == UnicodeCategory.LineSeparator || kind == UnicodeCategory.ParagraphSeparator) sb.Append(' ');
+                else if (kind != UnicodeCategory.Format && kind != UnicodeCategory.Surrogate) sb.Append(s, i, size);
+                i += size - 1;
+            }
+            return sb.ToString().Trim();
+        }
+
         /// <summary>Profile names become section names in the settings file, so characters that mean something there go.</summary>
         static string CleanName(string s)
         {
             if (s == null) return null;
             StringBuilder sb = new StringBuilder();
-            foreach (char c in s)
-                if (!char.IsControl(c) && !char.IsSurrogate(c) && "[];#\uFFFD".IndexOf(c) < 0 && sb.Length < MaxName) sb.Append(c);
+            foreach (char c in Plain(s))
+                if (!char.IsSurrogate(c) && "[];#\uFFFD".IndexOf(c) < 0 && sb.Length < MaxName) sb.Append(c);
             string clean = sb.ToString().Trim();
             return clean.Length == 0 ? null : clean;
         }

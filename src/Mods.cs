@@ -13,6 +13,7 @@ namespace WiModManager
 {
     sealed class Facts
     {
+        internal bool Queued;
         internal volatile bool Scanned;
         internal volatile bool RunsCode;
         internal volatile bool HasContent;
@@ -76,7 +77,9 @@ namespace WiModManager
             foreach (SearchDirectory d in All)
             {
                 Facts f = FactsOf(d);
-                if (!f.Scanned) todo.Add(new KeyValuePair<string, Facts>(d.DirectoryInfo.FullName, f));
+                if (f.Queued) continue;
+                f.Queued = true;
+                todo.Add(new KeyValuePair<string, Facts>(d.DirectoryInfo.FullName, f));
             }
             if (todo.Count == 0) return;
             ThreadPool.QueueUserWorkItem(delegate
@@ -95,7 +98,7 @@ namespace WiModManager
 
         internal static string NameOf(SearchDirectory d)
         {
-            string n = (d.Name ?? "").Trim();
+            string n = ShareCode.Plain(d.Name);
             return n.Length == 0 ? d.DirectoryInfo.Name : n;
         }
 
@@ -236,6 +239,9 @@ namespace WiModManager
             }
         }
 
+        /// <summary>Mods that are not in use yet and will be after Accept.</summary>
+        internal List<SearchDirectory> TurnedOn { get { return Active.Except(SavedActive).ToList(); } }
+
         int FirstModIndex()
         {
             for (int i = 0; i < Dirs.Count; i++) if (Dirs[i].IsSettingsMod) return i;
@@ -284,6 +290,7 @@ namespace WiModManager
             {
                 if (!d.IsSettingsMod || have.Contains(d.DirectoryInfo.FullName)) continue;
                 d.IsChecked = false;
+                Forget(d); // an earlier copy in the same folder may have been different
                 Dirs.Insert(Math.Max(0, Dirs.Count - 1), d); // the base game stays last
             }
             ScanInBackground();

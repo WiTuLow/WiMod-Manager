@@ -94,7 +94,7 @@ namespace WiModManager
                 string command = "for /l %i in (1,1,60) do @(%SystemRoot%\\System32\\tasklist.exe /nh /fi \"PID eq " + pid +
                     "\" | %SystemRoot%\\System32\\find.exe \"" + pid + "\" >nul && " + string.Format(wait, 2) +
                     " || (" + string.Format(wait, 4) + " & start \"\" steam://rungameid/1286220 & exit))";
-                ProcessStartInfo info = new ProcessStartInfo("cmd.exe", "/d /s /c \"" + command + "\"");
+                ProcessStartInfo info = new ProcessStartInfo(Path.Combine(System.Environment.SystemDirectory, "cmd.exe"), "/d /s /c \"" + command + "\"");
                 info.UseShellExecute = false;
                 info.CreateNoWindow = true;
                 // BepInEx's marks for this run would keep it from starting in the next one.
