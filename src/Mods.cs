@@ -15,6 +15,7 @@ namespace WiModManager
     {
         internal volatile bool Scanned;
         internal volatile bool RunsCode;
+        internal volatile bool HasContent;
         internal ulong Size;
         internal uint Updated;
     }
@@ -84,6 +85,8 @@ namespace WiModManager
                 {
                     try { t.Value.RunsCode = Directory.EnumerateFiles(t.Key, "*.dll", SearchOption.AllDirectories).Any(); }
                     catch (Exception) { t.Value.RunsCode = true; } // unreadable: assume it may need a restart
+                    try { t.Value.HasContent = Directory.GetDirectories(t.Key).Any(p => ContentFolders.Contains(Path.GetFileName(p))); }
+                    catch (Exception) { t.Value.HasContent = false; }
                     t.Value.Scanned = true;
                 }
                 FactsChanged = true;
@@ -119,12 +122,23 @@ namespace WiModManager
             return !string.IsNullOrEmpty(low) ? low + " or later" : "Up to " + high;
         }
 
+        /// <summary>Folders that hold units, weapons, models or a campaign. Tools have none of these.</summary>
+        static readonly HashSet<string> ContentFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "aircraft", "vessels", "ships", "land_units", "weapons", "ammunition", "assets", "dynamic_campaigns", "career"
+        };
+
         /// <summary>Only what the files show. Mod names say too little to sort by subject.</summary>
-        internal static readonly string[] Groups = { "Runs code", "Content only" };
+        internal static readonly string[] Groups = { "Tools and features", "Ships, aircraft and other content" };
+
+        internal static bool IsTool(SearchDirectory d)
+        {
+            return Self.Is(d) || FactsOf(d).RunsCode && !FactsOf(d).HasContent;
+        }
 
         internal static string GroupOf(SearchDirectory d)
         {
-            return Self.Is(d) || FactsOf(d).RunsCode ? Groups[0] : Groups[1];
+            return IsTool(d) ? Groups[0] : Groups[1];
         }
 
         internal static string SizeText(ulong bytes)

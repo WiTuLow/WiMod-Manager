@@ -390,16 +390,19 @@ namespace WiModManager
                 foreach (SearchDirectory item in items)
                 {
                     SearchDirectory d = item;
-                    Grid g = Columns(Px(38), Star, GridLength.Auto);
+                    Grid g = Columns(Px(38), Star, GridLength.Auto, GridLength.Auto);
                     Button tick = Btn("", "Flat", delegate { _selected = d; _mods.Toggle(d); });
                     tick.Padding = new Thickness(9, 0, 0, 0);
                     tick.ToolTip = d.IsChecked ? "Turn off" : "Turn on";
                     tick.Content = Tick(d.IsChecked);
                     Put(g, tick, 0);
                     Put(g, NameButton(d), 1);
+                    if (Mods.FactsOf(d).RunsCode && !Mods.IsTool(d)) Put(g, Text("Runs code", "Soft", 14), 2);
                     TextBlock size = Text(Mods.SizeText(Mods.FactsOf(d).Size), "Soft", 14);
                     size.Margin = new Thickness(8, 0, 10, 0);
-                    Put(g, size, 2);
+                    size.MinWidth = 56;
+                    size.TextAlignment = TextAlignment.Right;
+                    Put(g, size, 3);
                     list.Children.Add(RowBox(d, g));
                 }
             }
@@ -432,7 +435,7 @@ namespace WiModManager
             Fact(p, "Status", at >= 0 ? "In use, " + (at + 1) + " of " + act.Count : "Not in use", 14);
             Fact(p, "Size", f.Size == 0 ? "Unknown" : Mods.SizeText(f.Size), 4);
             Fact(p, "Made for", Mods.MadeFor(d), 4);
-            Fact(p, "Type", !f.Scanned ? "Checking" : f.RunsCode || Self.Is(d) ? "Runs code" : "Content only", 4);
+            Fact(p, "Type", !f.Scanned ? "Checking" : Mods.IsTool(d) ? "Tool, runs code" : f.RunsCode ? "Content, runs code" : "Content only", 4);
             Fact(p, "Source", d.IsSteam ? "Workshop" : "On this PC", 4);
 
             if (Self.IsRunning(d) && !d.IsChecked)
